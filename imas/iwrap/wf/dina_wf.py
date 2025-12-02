@@ -107,7 +107,7 @@ class DINA_Workflow:
     self.IMAS_Output.create()
     
     self.IMAS_Output.put(idslist["pulse_schedule"])
-    self.IMAS_Output.put(idslist["pulse_schedule_term"], occurrence = 1)
+    # self.IMAS_Output.put(idslist["pulse_schedule_term"], occurrence = 1)
     self.IMAS_Output.put(idslist['em_coupling'])
     self.IMAS_Output.put(idslist['wall'])
     
@@ -356,7 +356,7 @@ class DINA_Workflow:
 
     IMAS_PulseSchedule.open()
     idslist['pulse_schedule'] = IMAS_PulseSchedule.get('pulse_schedule')
-    idslist['pulse_schedule_term'] = IMAS_PulseSchedule.get('pulse_schedule', occurrence = 1)
+    # idslist['pulse_schedule_term'] = IMAS_PulseSchedule.get('pulse_schedule', occurrence = 1)
     IMAS_PulseSchedule.close()
     
 
