@@ -128,7 +128,7 @@ class DINA_Workflow:
 
 
       # Magnetic controller
-      self.KMC()
+      # self.KMC()
 
       
       ip = idslist['summary'].global_quantities.ip.value[0]
