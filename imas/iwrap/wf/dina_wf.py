@@ -318,6 +318,9 @@ class DINA_Workflow:
     #IMAS_InputStart.close()
     
     
+    self.InterpStart = int(root.find('start_interp_mode').text)
+    self.Time_Start = float(root.find('time_start').text)
+
     if (self.Time_Start > 0.0):
       interp = self.InterpStart
       TimeGet = self.Time_Start
@@ -330,7 +333,7 @@ class DINA_Workflow:
       idslist['transport_solver_numerics'] = IMAS_InputStart.get_slice('transport_solver_numerics', TimeGet, interp)
       IMAS_InputStart.close()
       
-      dataset_description.simulation.time_restart = equilibrium0.time[0]
+      dataset_description.simulation.time_restart = idslist['equilibrium'].time[0]
 
     else:
       print('Start from t = 0') 
@@ -400,8 +403,6 @@ class DINA_Workflow:
       
     
     
-    self.InterpStart = int(root.find('start_interp_mode').text)
-    self.Time_Start = float(root.find('time_start').text)
     self.Time_Stop = float(root.find('time_stop').text)
     self.Time_ExternalTranspStarts = float(root.find('time_ext').text)
     self.MagneticController = root.find('controller').text
