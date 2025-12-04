@@ -82,6 +82,8 @@ class DINA_Workflow:
     #dinacontr = eval(controllername + "." + controllername + "_actor")
   
     idslist = self.idslist
+    sys.stdout.flush()
+    sys.stderr.flush()
     
 
     # Calculate em_coupling if not read
