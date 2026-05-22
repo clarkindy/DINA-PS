@@ -49,6 +49,8 @@ subroutine tokamakdata_read_ids(pf_active, pf_passive, magnetics, equilibrium)
      & r00_c,rk_c,&
      & z00_c,zk_c
     
+     integer :: ntmp_ves_c = 0
+
      real*8, parameter:: PI2 = 1.57079632679490d0
       
 
@@ -176,6 +178,14 @@ subroutine tokamakdata_read_ids(pf_active, pf_passive, magnetics, equilibrium)
         else
             print *,'Unsupported geometry type =', pf_passive%loop(i)%element(1)%geometry%geometry_type, ' for loop ', i
         endif
+        if (dl_c(i) .gt. hl_c(i)) then
+            ntmp_ves_c = ndl_ves_c(i)
+            ndl_ves_c(i) = ndh_ves_c(i)
+            ndh_ves_c(i) = ntmp_ves_c
+            if (kpr .eq. 1) then
+                print *,'ndl_ves_c,ndh_ves_c swapped'
+            end if
+        end if
         if(kpr.eq.1)print *,'r_c z_c dr dz alpha beta ', Rc_c(i),Zc_c(i),dl_c(i),hl_c(i),alpha_ves_c(i),beta_ves_c(i)
 	END DO
 
