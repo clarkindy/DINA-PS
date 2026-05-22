@@ -6,9 +6,13 @@ import numpy as np
 import matplotlib as mpl 
 import matplotlib.pyplot as plt
 from datetime import datetime
+from libmuscle import Grid, Instance, Message
+from ymmsl import Operator
 
 import argparse
+import json
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 
 from dina_imas.actor import dina_imas as dina_imas_actor
@@ -20,6 +24,35 @@ from kav_mag_contr.actor import kav_mag_contr
 from kav_mag_contr.common import runtime_settings as KMC_RTS
 
 
+class SimpleKstarMcActor:
+  def __init__(self):
+    self.instance = Instance(
+      {
+        Operator.O_I: ["z_out"],  # ndarray[(), float64]
+        Operator.S: ["v_cmd_in"],  # ndarray[(1,), float64]
+      }
+    )
+    if not self.instance.reuse_instance():
+      raise RuntimeError()
+
+  def step(self, idslist):
+    equilibrium = idslist["equilibrium"]
+    assert len(equilibrium.time_slice) == 1, len(equilibrium.time_slice)
+    z = equilibrium.time_slice[0].global_quantities.magnetic_axis.z
+    assert equilibrium.time.size == 1, equilibrium.time
+    t = equilibrium.time[0]
+    z_message = Message(t, data=Grid(np.array(z), []))
+    self.instance.send("z_out", z_message)
+
+    v_cmd_message = self.instance.receive("v_cmd_in")
+    v_cmd = v_cmd_message.data.array.item()
+    pf_active = idslist["pf_active"]
+    ivcu = next(coil for coil in pf_active.coil if coil.identifier == "IVCU")
+    assert ivcu.voltage.data.size == 1
+    ivcl = next(coil for coil in pf_active.coil if coil.identifier == "IVCL")
+    assert ivcl.voltage.data.size == 1
+    ivcu.voltage.data[0] = v_cmd
+    ivcl.voltage.data[0] = -v_cmd
 
 
 class DINA_Workflow:
@@ -60,6 +93,8 @@ class DINA_Workflow:
 
     idslist['pf_active'] = output
 
+  def SimpleKstarMc(self):
+    self.simple_kstar_mc_actor.step(self.idslist)
 
 
   def GREEN(self):
@@ -131,6 +166,7 @@ class DINA_Workflow:
 
       # Magnetic controller
       # self.KMC()
+      self.SimpleKstarMc()
 
       
       ip = idslist['summary'].global_quantities.ip.value[0]
@@ -251,7 +287,7 @@ class DINA_Workflow:
 
 
 
-  def __init__(self, config):
+  def __init__(self, config, conf_dir):
     # Default workflow parameters
     
     # imas.DBEntry object containing prescribed transport profiles
@@ -431,7 +467,7 @@ class DINA_Workflow:
     #dina_imas_actor.initialize(runtime_settings=runtime_settings)
     
     code_parameters = dina_imas_instance.get_code_parameters()
-    code_parameters.parameters_path = 'codeparam_dina.xml'
+    code_parameters.parameters_path = str(conf_dir / 'codeparam_dina.xml')
     dina_imas_instance.initialize(runtime_settings=runtime_settings, code_parameters=code_parameters)
     self.dina_actor = dina_imas_instance
     
@@ -439,7 +475,7 @@ class DINA_Workflow:
     dina_green_actor = dina_green()
     
     code_parameters = dina_green_actor.get_code_parameters()
-    code_parameters.parameters_path = 'codeparam_green.xml'
+    code_parameters.parameters_path = str(conf_dir / 'codeparam_green.xml')
     dina_green_actor.initialize(code_parameters=code_parameters)
     self.green_actor = dina_green_actor   
     
@@ -451,10 +487,13 @@ class DINA_Workflow:
     runtime_settings.sandbox.path = os.getcwd()
     
     code_parameters = kmc_actor.get_code_parameters()
-    code_parameters.parameters_path = 'codeparam_kmc.xml'
+    code_parameters.parameters_path = str(conf_dir / 'codeparam_kmc.xml')
     
     kmc_actor.initialize(runtime_settings=runtime_settings, code_parameters=code_parameters)
     self.kmc_actor = kmc_actor
+
+
+    self.simple_kstar_mc_actor = SimpleKstarMcActor()
     
     
     workflow = imas.workflow()
@@ -473,7 +512,27 @@ class DINA_Workflow:
 
 
 def main():
-  
+  import errno
+  import logging.config
+  import shutil
+
+  conf_dir = Path(os.environ.get("DINA_WF_CONFIG_DIR", "."))
+  with open(conf_dir / "logging_conf.json", "r") as f:
+    logging.config.dictConfig(json.load(f))
+
+  if "MUSCLE_MANAGER" in os.environ:
+    deps_dir = Path(os.environ["DINA_WF_DEPENDENCIES_DIR"])
+    try:
+      for f in deps_dir.iterdir():
+        f.replace(Path(".") / f.name)
+    except OSError as error:
+      if error.errno != errno.EXDEV:
+        raise
+      shutil.copytree(deps_dir, Path("."), dirs_exist_ok=True)
+      shutil.rmtree(deps_dir)
+    else:
+      deps_dir.rmdir()
+
   parser = argparse.ArgumentParser(description='----DINA Workflow')
   parser.add_argument('-c','--config',help='Path to a workflow configuration XML', required=False, type=str)
   args = vars(parser.parse_args())
@@ -481,10 +540,10 @@ def main():
   if args['config'] != None:
       config = args['config']
   else:
-      config = 'wfconfig.xml'
+      config = conf_dir / 'wfconfig.xml'
   
 
-  Workflow = DINA_Workflow(config)
+  Workflow = DINA_Workflow(config, conf_dir)
   Workflow.Run()
 
 
